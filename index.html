@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Afford The Mortgage</title>
+  <style>
+    :root{
+      --app-green:#2e7d32;
+      --app-green-dark:#27632a;
+      --text:#222;
+      --muted:#555;
+    }
+
+    html, body {
+      background-color: var(--app-green);
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      color: var(--text);
+    }
+
+    /* Safe-area padding so the top isn't cut off under URL bars / notches */
+    :root { --safe-pad: 12px; }
+    @supports (padding: max(0px)) {
+      body {
+        padding-top: max(var(--safe-pad), env(safe-area-inset-top, 0px));
+        padding-bottom: max(var(--safe-pad), env(safe-area-inset-bottom, 0px));
+      }
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+
+    /* Top toolbar for presenter controls */
+    .toolbar {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin: 6px 0 8px 0;
+    }
+    .toolbar .ghost {
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .wrapper {
+      display: flex;
+      gap: 40px;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: nowrap;
+      width: 100%;
+      max-width: 1200px;
+      transition: transform 0.15s ease;
+    }
+
+    .left-column, .middle-column, .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .calculator-container, .result-container, .abbreviation-container {
+      background: white;
+      border-radius: 12px;
+      padding: 30px 40px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+      box-sizing: border-box;
+      color: var(--text);
+    }
+
+    h2 { margin: 0 0 12px 0; }
+    .calculator-container h2 { white-space: nowrap; }
+
+    label {
+      font-weight: bold;
+      display: block;
+      margin-top: 15px;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    .income-group { display: flex; gap: 10px; }
+    .income-group input { flex: 1; }
+
+    button {
+      margin-top: 14px;
+      width: 100%;
+      padding: 12px;
+      font-size: 1.05rem;
+      background-color: var(--app-green);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    button:hover { background-color: var(--app-green-dark); }
+
+    .result { font-size: 18px; line-height: 1.45; }
+    .score-label { font-size: 20px; font-weight: bold; margin-top: 10px; }
+    .green { color: green; }
+    .blue { color: blue; }
+    .orange { color: darkorange; }
+    .red { color: red; }
+    .abbreviation-info { font-size: 14px; color: #555; line-height: 1.6; }
+    .muted { color: #666; }
+
+    /* ===== Mobile responsiveness ===== */
+    @media (max-width: 920px) {
+      .wrapper {
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .left-column,
+      .middle-column,
+      .right-column {
+        max-width: 100%;
+        width: 100%;
+      }
+      .calculator-container,
+      .result-container,
+      .abbreviation-container {
+        padding: 18px;
+        border-radius: 10px;
+      }
+      input[type="number"], select, .income-group input {
+        font-size: 16px; /* avoids iOS zoom */
+        padding: 12px;
+      }
+      .calculator-container h2 {
+        white-space: nowrap;
+        font-size: 1.05rem;
+      }
+    }
+
+    /* ===== Presenter Mode (for screen recording) ===== */
+    .presenter .wrapper {
+      max-width: 980px;
+      gap: 10px;
+    }
+    .presenter .calculator-container,
+    .presenter .result-container,
+    .presenter .abbreviation-container {
+      padding: 14px 16px;
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    }
+    .presenter h2 { margin: 0 0 8px 0; font-size: 1rem; }
+    .presenter label { margin-top: 8px; margin-bottom: 4px; font-size: 0.9rem; }
+    .presenter .result { font-size: 0.95rem; }
+    .presenter .score-label { font-size: 1rem; }
+
+    /* Compact grid for inputs to reduce height */
+    .inputs-grid {
+      display: block; /* default */
+    }
+    .presenter .inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      align-items: center;
+    }
+    .presenter .income-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Hide abbreviations in presenter mode to save vertical space (toggle off if you want them visible) */
+    .presenter .abbreviation-container { display: none; }
+
+    /* Fit-to-screen scaling anchor */
+    .fit-screen .page-scale { transform-origin: top center; }
+  </style>
+</head>
+<body>
+  <!-- Presenter controls -->
+  <div class="toolbar">
+    <button id="presenterToggle" class="ghost" type="button">Presenter Mode</button>
+    <button id="fitToggle" class="ghost" type="button">Fit to Screen</button>
+  </div>
+
+  <!-- Page content -->
+  <div class="wrapper page-scale">
+    <!-- LEFT -->
+    <div class="left-column">
+      <div class="result-container">
+        <h2>Estimated Closing Costs</h2>
+        <div class="result" id="closingCostsBox">Enter a home price and state to see an estimate.</div>
+      </div>
+    </div>
+
+    <!-- MIDDLE -->
+    <div class="middle-column">
+      <div class="calculator-container">
+        <h2>Afford The Mortgage</h2>
+
+        <!-- Inputs grid (enables compact mode in Presenter) -->
+        <div class="inputs-grid">
+          <label for="homePrice">Home Price ($):</label>
+          <input type="number" id="homePrice" value="300000" />
+
+          <label for="downPayment">Down Payment ($):</label>
+          <input type="number" id="downPayment" value="60000" />
+
+          <label for="interestRate">Interest Rate (%):</label>
+          <input type="number" id="interestRate" value="6.5" step="0.01" />
+
+          <label for="loanTerm">Loan Term (years):</label>
+          <input type="number" id="loanTerm" value="30" />
+
+          <label for="taxes">Annual Property Taxes ($):</label>
+          <input type="number" id="taxes" value="3600" />
+
+          <label for="insurance">Annual Insurance ($):</label>
+          <input type="number" id="insurance" value="1200" />
+
+          <label for="hoa">Monthly HOA Fees ($):</label>
+          <input type="number" id="hoa" value="0" />
+
+          <label>Gross Income:</label>
+          <div class="income-row">
+            <input type="number" id="monthlyIncome" placeholder="Monthly" />
+            <input type="number" id="yearlyIncome" placeholder="Yearly" />
+          </div>
+
+          <label for="monthlyDebt">Monthly Debt Payments ($):</label>
+          <input type="number" id="monthlyDebt" value="1200" />
+
+          <label for="state">State:</label>
+          <select id="state">
+            <option value="IL">Illinois</option>
+            <option value="TX">Texas</option>
+            <option value="CA">California</option>
+            <option value="FL">Florida</option>
+            <option value="NY">New York</option>
+          </select>
+
+          <label for="loanType">Loan Type:</label>
+          <select id="loanType">
+            <option value="Conventional">Conventional</option>
+            <option value="FHA">FHA</option>
+            <option value="VA">VA</option>
+            <option value="USDA">USDA</option>
+            <option value="Jumbo">Jumbo</option>
+          </select>
+        </div>
+
+        <button id="calculateButton" type="button">Calculate</button>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-column">
+      <div class="result-container">
+        <h2>Results</h2>
+        <div class="result" id="results">No results yet — click Calculate.</div>
+      </div>
+      <div class="abbreviation-container">
+        <h2>Abbreviations Explained</h2>
+        <div class="abbreviation-info">
+          <p><strong>PMI</strong>: Private Mortgage Insurance</p>
+          <p><strong>DTI</strong>: Debt-to-Income Ratio</p>
+          <p><strong>HOA</strong>: Homeowners Association Fees</p>
+          <p><strong>PI</strong>: Principal and Interest</p>
+          <p><strong>FHA</strong>: Federal Housing Administration</p>
+          <p><strong>VA</strong>: Veterans Affairs</p>
+          <p><strong>USDA</strong>: United States Department of Agriculture</p>
+          <p><strong>APR</strong>: Annual Percentage Rate</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Simple state-based closing-cost multipliers (sample)
+    const stateRates = { IL:0.036, TX:0.018, CA:0.022, FL:0.025, NY:0.041 };
+    const fmt = (v) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v);
+
+    document.addEventListener("DOMContentLoaded", function () {
+      // Presenter Mode toggle
+      const presenterBtn = document.getElementById('presenterToggle');
+      presenterBtn?.addEventListener('click', () => {
+        document.documentElement.classList.toggle('presenter');
+      });
+
+      // Fit to Screen toggle (scales .wrapper to fit viewport height)
+      const fitBtn = document.getElementById('fitToggle');
+      const wrapper = document.querySelector('.wrapper');
+      let fitted = false;
+
+      function applyFit() {
+        const vh = window.innerHeight;
+        const rect = wrapper.getBoundingClientRect();
+        const scale = Math.min(1, (vh - 8) / rect.height); // leave tiny margin
+        wrapper.style.transform = `scale(${scale})`;
+      }
+      function clearFit() { wrapper.style.transform = ''; }
+
+      fitBtn?.addEventListener('click', () => {
+        fitted = !fitted;
+        document.documentElement.classList.toggle('fit-screen', fitted);
+        if (fitted) requestAnimationFrame(applyFit);
+        else clearFit();
+      });
+      window.addEventListener('resize', () => {
+        if (document.documentElement.classList.contains('fit-screen')) applyFit();
+      });
+
+      // Funny messages
+      const messages = {
+        excellent: [
+          "You've got room for guac AND the steak upgrade!",
+          "Budget baller — you might even squeeze in a hot tub.",
+          "You can afford this and still hit up brunch every Sunday.",
+          "Mortgage? What mortgage? You've got this.",
+          "This payment's so light, you might adopt a second dog."
+        ],
+        good: [
+          "You're good... as long as you don't subscribe to 7 streaming services.",
+          "Solid choice — just ease up on the online shopping.",
+          "Not bad! Just avoid any surprise 'treat yourself' weeks.",
+          "It’s like jeans on sale — fits well, but not roomy.",
+          "You’ve got room, but maybe skip the gold-plated toilet."
+        ],
+        caution: [
+          "You can afford it, but you might be eating ice cube soup for dinner.",
+          "Okay... but cancel those avocado subscriptions.",
+          "You’re officially living on the edge — of your wallet.",
+          "You *could* buy the house — or retire at 94.",
+          "This payment’s tight — like skinny jeans after Thanksgiving."
+        ],
+        unaffordable: [
+          "Unless you're planning to Airbnb your closet, this might be tight.",
+          "Hope you like candlelight — 'cause lights are extra.",
+          "This is the real estate version of YOLO.",
+          "You might need to sell plasma… and a kidney.",
+          "Affording this means living on vibes and ramen."
+        ]
+      };
+
+      // Loan-type DTI caps
+      const loanCaps = { Conventional: 43, FHA: 50, VA: 55, USDA: 41, Jumbo: 43 };
+
+      // Elements
+      const homePriceEl = document.getElementById("homePrice");
+      const downPaymentEl = document.getElementById("downPayment");
+      const interestRateEl = document.getElementById("interestRate");
+      const loanTermEl = document.getElementById("loanTerm");
+      const taxesEl = document.getElementById("taxes");
+      const insuranceEl = document.getElementById("insurance");
+      const hoaEl = document.getElementById("hoa");
+      const monthlyIncomeEl = document.getElementById("monthlyIncome");
+      const yearlyIncomeEl = document.getElementById("yearlyIncome");
+      const monthlyDebtEl = document.getElementById("monthlyDebt");
+      const stateEl = document.getElementById("state");
+      const loanTypeEl = document.getElementById("loanType");
+      const resultsEl = document.getElementById("results");
+      const closingCostsBox = document.getElementById("closingCostsBox");
+
+      // Live closing costs update
+      function updateClosingCosts(){
+        const hp = parseFloat(homePriceEl.value) || 0;
+        const rate = stateRates[stateEl.value] || 0.03;
+        closingCostsBox.textContent = hp ? fmt(hp*rate) : "Enter a home price and state to see an estimate.";
+      }
+      homePriceEl.addEventListener("input", updateClosingCosts);
+      stateEl.addEventListener("change", updateClosingCosts);
+      updateClosingCosts();
+
+      // Sync monthly/yearly income
+      monthlyIncomeEl.addEventListener('input', e=>{
+        const v = parseFloat(e.target.value);
+        yearlyIncomeEl.value = !isNaN(v) ? (v*12).toFixed(2) : '';
+      });
+      yearlyIncomeEl.addEventListener('input', e=>{
+        const v = parseFloat(e.target.value);
+        monthlyIncomeEl.value = !isNaN(v) ? (v/12).toFixed(2) : '';
+      });
+
+      // Calculate
+      document.getElementById("calculateButton").addEventListener("click", function () {
+        const homePrice = parseFloat(homePriceEl.value);
+        const downPayment = parseFloat(downPaymentEl.value);
+        const interestRate = parseFloat(interestRateEl.value) / 100 / 12;
+        const loanTerm = parseFloat(loanTermEl.value) * 12;
+        const taxes = parseFloat(taxesEl.value) / 12;
+        const insurance = parseFloat(insuranceEl.value) / 12;
+        const hoa = parseFloat(hoaEl.value);
+        const monthlyDebt = parseFloat(monthlyDebtEl.value);
+        const loanType = loanTypeEl.value;
+
+        let monthlyIncome = parseFloat(monthlyIncomeEl.value);
+        const yearlyIncome = parseFloat(yearlyIncomeEl.value);
+        if (!monthlyIncome && yearlyIncome) monthlyIncome = yearlyIncome / 12;
+
+        // Basic validation for recording/demo
+        if (!homePrice || !monthlyIncome) {
+          resultsEl.innerHTML = `<p style="color:#b00020">Enter at least Home Price and Income.</p>`;
+          return;
+        }
+
+        const loanAmount = homePrice - (downPayment || 0);
+        const monthlyPI = interestRate ? (interestRate * loanAmount) / (1 - Math.pow(1 + interestRate, -loanTerm)) : (loanAmount / loanTerm);
+
+        // PMI if LTV > 80% (0.5% annual baseline)
+        let pmi = 0;
+        const ltv = loanAmount / homePrice;
+        if (ltv > 0.8) pmi = loanAmount * 0.005 / 12;
+
+        const totalPayment = monthlyPI + taxes + insurance + hoa + pmi;
+        const totalDTI = (totalPayment + (monthlyDebt || 0)) / monthlyIncome;
+
+        const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+        // Loan cap logic
+        const maxDTI = (loanCaps[loanType] ?? 43) / 100;
+
+        // Tier + message
+        let scoreLabel = "", colorClass = "", funMessage = "";
+        if (totalDTI <= 0.28) {
+          scoreLabel = "Excellent - Very Affordable";
+          colorClass = "green";
+          funMessage = messages.excellent[Math.floor(Math.random() * messages.excellent.length)];
+        } else if (totalDTI <= 0.36) {
+          scoreLabel = "Strong Fit";
+          colorClass = "blue";
+          funMessage = messages.good[Math.floor(Math.random() * messages.good.length)];
+        } else if (totalDTI <= maxDTI) {
+          scoreLabel = "Caution Zone - Stretching Budget";
+          colorClass = "orange";
+          funMessage = messages.caution[Math.floor(Math.random() * messages.caution.length)];
+        } else {
+          scoreLabel = "Unaffordable";
+          colorClass = "red";
+          funMessage = messages.unaffordable[Math.floor(Math.random() * messages.unaffordable.length)];
+        }
+
+        // Near/over-cap advisory
+        const dtiPct = totalDTI * 100;
+        const capPct = maxDTI * 100;
+        let advisory = "";
+        if (dtiPct > capPct) {
+          advisory = `
+            <p style="color:#b00020;margin-top:8px;">
+              Your DTI is above the typical ${loanType} cap (~${capPct.toFixed(0)}%). To improve odds of qualifying, try:
+              <span class="muted">
+                lower the purchase price/down payment gap, reduce monthly debts, shop HOA/insurance, or consider a loan type with a higher DTI cap (if eligible).
+              </span>
+            </p>
+          `;
+        } else if ((capPct - dtiPct) <= 1.0) {
+          advisory = `
+            <p style="color:#b26a00;margin-top:8px;">
+              You’re within ~1% of the ${loanType} DTI cap (${capPct.toFixed(0)}%). A small tweak (lower price, higher down payment, or reducing other debts) could make a big difference.
+            </p>
+          `;
+        }
+
+        resultsEl.innerHTML = `
+          <p><strong>Estimated Monthly Payment:</strong> ${formatter.format(totalPayment.toFixed(2))}</p>
+          <p><strong>PMI (if applicable):</strong> ${formatter.format(pmi.toFixed(2))}</p>
+          <p><strong>Total DTI:</strong> ${dtiPct.toFixed(1)}%</p>
+          <p><strong>Loan Type:</strong> ${loanType} <span class="muted">(Max DTI: ${capPct.toFixed(0)}%)</span></p>
+          <p class="score-label ${colorClass}">${scoreLabel}</p>
+          <p>${funMessage}</p>
+          ${advisory}
+        `;
+      });
+    });
+  </script>
+</body>
+</html>
